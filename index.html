@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>親手玩玩看：類神經網路怎麼運作｜蝦說 AI · 小金</title>
+<style>
+  :root{
+    --red:#e23b2e; --red-soft:#fbe6e3; --blue:#3b6fe2; --blue-soft:#e2ebfb;
+    --ink:#222; --grey:#8a8a8a; --line:#e4e4e4; --bg:#ffffff; --card:#fafafa;
+    --gold:#e0a92e;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
+    line-height:1.7;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:960px;margin:0 auto;padding:0 20px 80px;}
+  header.hero{text-align:center;padding:46px 20px 30px;}
+  header.hero .lob{font-size:54px;line-height:1;}
+  header.hero h1{font-size:30px;margin:10px 0 6px;font-weight:800;letter-spacing:.5px;}
+  header.hero h1 .hl{color:var(--red);}
+  header.hero p.sub{color:var(--grey);margin:0 auto;max-width:640px;font-size:16px;}
+  .badge{display:inline-block;background:var(--red-soft);color:var(--red);
+    font-size:13px;font-weight:700;border-radius:20px;padding:3px 12px;margin-bottom:6px;}
+  section.card{background:var(--card);border:1px solid var(--line);border-radius:18px;
+    padding:26px 26px 30px;margin:26px 0;}
+  section.card h2{font-size:22px;margin:0 0 4px;font-weight:800;display:flex;align-items:center;gap:10px;}
+  section.card h2 .n{background:var(--red);color:#fff;border-radius:50%;width:30px;height:30px;
+    display:inline-flex;align-items:center;justify-content:center;font-size:16px;flex:0 0 30px;}
+  .vidlink{color:var(--grey);font-size:13.5px;margin:2px 0 18px;}
+  .vidlink b{color:var(--red);}
+  .row{display:flex;flex-wrap:wrap;gap:24px;}
+  .col{flex:1 1 320px;min-width:280px;}
+  /* sliders / knobs */
+  .ctl{margin:13px 0;}
+  .ctl label{display:flex;justify-content:space-between;font-size:14.5px;font-weight:600;margin-bottom:3px;}
+  .ctl label .v{color:var(--red);font-variant-numeric:tabular-nums;}
+  .ctl .hint{font-size:12.5px;color:var(--grey);font-weight:400;}
+  input[type=range]{width:100%;accent-color:var(--red);height:22px;}
+  .sumbox{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:8px;font-size:15px;}
+  .sumbox .eq{font-variant-numeric:tabular-nums;font-size:15px;color:#444;}
+  .meter{position:relative;height:30px;border-radius:8px;background:#eee;margin:12px 0 6px;overflow:hidden;}
+  .meter .fill{position:absolute;left:0;top:0;bottom:0;background:var(--red);width:0;transition:width .15s;}
+  .meter .thr{position:absolute;top:-4px;bottom:-4px;width:3px;background:#111;z-index:2;}
+  .meter .thr::after{content:"門檻";position:absolute;top:-18px;left:50%;transform:translateX(-50%);
+    font-size:11px;color:#111;white-space:nowrap;font-weight:700;}
+  .verdict{font-size:26px;font-weight:800;text-align:center;margin:10px 0 0;padding:10px;border-radius:12px;}
+  .verdict.go{background:var(--red-soft);color:var(--red);}
+  .verdict.stay{background:var(--blue-soft);color:var(--blue);}
+  /* neuron svg */
+  .neuron-vis{display:block;margin:6px auto;max-width:100%;}
+  /* playground */
+  .pgwrap{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;}
+  #board{border:1px solid var(--line);border-radius:14px;background:#fff;cursor:crosshair;touch-action:none;max-width:100%;height:auto;}
+  .pgside{flex:1 1 300px;min-width:260px;}
+  .btnrow{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px;}
+  button.pill{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 14px;
+    font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;color:var(--ink);transition:.12s;}
+  button.pill:hover{border-color:var(--red);color:var(--red);}
+  button.pill.active{background:var(--red);color:#fff;border-color:var(--red);}
+  button.pill.primary{background:var(--red);color:#fff;border-color:var(--red);}
+  button.pill.primary:hover{filter:brightness(1.07);color:#fff;}
+  .stat{display:flex;gap:18px;flex-wrap:wrap;margin:6px 0 4px;}
+  .stat .b{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-width:120px;}
+  .stat .b .k{font-size:12px;color:var(--grey);}
+  .stat .b .val{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;}
+  #loss .val{color:var(--red);} #epoch .val{color:#444;}
+  canvas.mini{background:#fff;border:1px solid var(--line);border-radius:10px;display:block;margin-top:8px;max-width:100%;}
+  .knobgrid{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;}
+  .knobgrid canvas{background:#fff;border:1px solid var(--line);border-radius:50%;}
+  details{margin-top:14px;font-size:14px;}
+  details summary{cursor:pointer;font-weight:700;color:var(--red);}
+  details p{color:#555;}
+  .note{font-size:13.5px;color:var(--grey);margin-top:10px;}
+  .speedrow{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:14px;font-weight:600;}
+  .speedrow input{flex:1;}
+  footer{text-align:center;color:var(--grey);font-size:13.5px;padding:30px 0 0;border-top:1px solid var(--line);margin-top:30px;}
+  .legend{display:flex;gap:16px;font-size:13px;margin:6px 0;}
+  .legend i{width:13px;height:13px;border-radius:50%;display:inline-block;vertical-align:-1px;margin-right:4px;}
+  .tip{background:#fff7e8;border:1px solid #f0d89a;border-radius:10px;padding:10px 14px;font-size:13.5px;margin-top:12px;color:#7a5b14;}
+  .closer{text-align:center;padding:6px 0;}
+  .closer .big{font-size:20px;font-weight:800;margin:8px 0;}
+  .closer .big .hl{color:var(--red);}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="lob">🦞</div>
+  <div class="badge">蝦說 AI · 小金</div>
+  <h1>親手玩玩看：<span class="hl">類神經網路</span>怎麼運作</h1>
+  <p class="sub">影片裡我把自己拆給你看，這裡換你動手。轉一轉旋鈕、按一下「開始訓練」，
+  你會親眼看到一個網路怎麼從亂猜，一點一點把自己學會。零數學、零安裝。</p>
+</header>
+
+<div class="wrap">
+
+  <!-- ========== Part 1: single neuron ========== -->
+  <section class="card">
+    <h2><span class="n">1</span>一顆神經元：要不要出門？</h2>
+    <div class="vidlink">對應影片 <b>1:32</b>「原來這就是神經元」。一顆神經元就是：把幾件事各自乘上一個「重要性旋鈕」，加起來，超過門檻就「發射」。</div>
+    <div class="row">
+      <div class="col">
+        <div style="font-weight:700;font-size:14px;margin-bottom:2px;">🌤️ 今天的情況（輸入）</div>
+        <div class="ctl"><label>天氣有多好 <span class="v" id="v_in0">7</span></label><input type="range" id="in0" min="0" max="10" step="1" value="7"></div>
+        <div class="ctl"><label>朋友揪的力道 <span class="v" id="v_in1">8</span></label><input type="range" id="in1" min="0" max="10" step="1" value="8"></div>
+        <div class="ctl"><label>心情指數 <span class="v" id="v_in2">5</span></label><input type="range" id="in2" min="0" max="10" step="1" value="5"></div>
+        <div style="font-weight:700;font-size:14px;margin:16px 0 2px;">🎛️ 重要性旋鈕（權重）<span class="hint">— 現在你親手轉，當神經元的老師；第 2 段它會自己轉</span></div>
+        <div class="ctl"><label>天氣對你多重要 <span class="v" id="v_w0">1</span></label><input type="range" id="w0" min="-3" max="3" step="0.5" value="1"></div>
+        <div class="ctl"><label>朋友揪對你多重要 <span class="v" id="v_w1">3</span></label><input type="range" id="w1" min="-3" max="3" step="0.5" value="3"></div>
+        <div class="ctl"><label>心情對你多重要 <span class="v" id="v_w2">1</span></label><input type="range" id="w2" min="-3" max="3" step="0.5" value="1"></div>
+        <div class="ctl"><label>門檻（要多想出門才出門） <span class="v" id="v_thr">30</span></label><input type="range" id="thr" min="0" max="60" step="1" value="30"></div>
+      </div>
+      <div class="col">
+        <svg class="neuron-vis" id="neuronSvg" viewBox="0 0 360 240" width="100%"></svg>
+        <div class="sumbox">
+          <div class="eq" id="eqline"></div>
+          <div class="meter"><div class="fill" id="mfill"></div><div class="thr" id="mthr"></div></div>
+          <div class="verdict" id="verdict"></div>
+        </div>
+        <div class="tip">試試看：把「朋友揪對你多重要」這顆旋鈕轉到 0，是不是再怎麼有人揪你都不出門了？把它轉到負的，代表這件事反而讓你<b>不想</b>出門。旋鈕決定了哪件事說話最大聲。<br>（這裡用「超過門檻就出門」的簡單開關幫你先抓感覺；真實網路比較像「越想出門、訊號越強」的滑桿，下一段你會看到平滑版。）</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== Part 2: training playground ========== -->
+  <section class="card">
+    <h2><span class="n">2</span>整張網自己學：訓練場</h2>
+    <div class="vidlink">對應影片 <b>3:33–5:33</b>。一顆太弱，所以疊成一張網；沒人寫規則，它<b>看一次 → 算錯多少 → 把每個旋鈕轉一點點 → 重複到多得嚇人</b>，自己把規律學出來。</div>
+    <div class="pgwrap">
+      <div>
+        <canvas id="board" width="320" height="320"></canvas>
+        <div class="legend">
+          <span><i style="background:var(--blue)"></i>A 類點</span>
+          <span><i style="background:var(--red)"></i>B 類點</span>
+          <span style="color:var(--grey)">背景顏色＝網路現在的「猜測」</span>
+        </div>
+        <div class="btnrow" style="margin-top:8px">
+          <span style="font-size:13.5px;color:var(--grey);align-self:center;">點畫布加點，放：</span>
+          <button class="pill active" id="penB">🔴 B 類</button>
+          <button class="pill" id="penA">🔵 A 類</button>
+          <button class="pill" id="clearPts">清除我加的點</button>
+        </div>
+        <div class="note">想自己出題？在上面點一下就加一個點，再按「開始訓練」看它學（桌機也可 Shift+左鍵加 A 類）。</div>
+      </div>
+      <div class="pgside">
+        <div style="font-size:14px;font-weight:700;margin-bottom:3px;">選一個範例（同一張網，換範例就學新東西）</div>
+        <div class="btnrow" id="dsrow">
+          <button class="pill active" data-ds="blobs">兩團</button>
+          <button class="pill" data-ds="circle">圈圈</button>
+          <button class="pill" data-ds="xor">四角</button>
+          <button class="pill" data-ds="spiral">螺旋（難）</button>
+        </div>
+        <div class="btnrow">
+          <button class="pill primary" id="playBtn">▶ 開始訓練</button>
+          <button class="pill" id="stepBtn">單步</button>
+          <button class="pill" id="resetBtn">↺ 重置旋鈕</button>
+        </div>
+        <div class="stat">
+          <div class="b" id="epoch"><div class="k">重複了幾次</div><div class="val" id="epochVal">0</div></div>
+          <div class="b" id="loss"><div class="k">現在錯多少</div><div class="val" id="lossVal">—</div></div>
+        </div>
+        <div class="speedrow"><span>學習速度</span><input type="range" id="lr" min="0" max="3" step="1" value="1"><span id="lrLabel" style="color:var(--red);min-width:36px;text-align:right;">中</span></div>
+        <div class="note" id="lrNote">小步走比較穩；轉太快（旋鈕一次轉太多）反而會學壞、抖個不停。</div>
+        <canvas id="lossCanvas" class="mini" width="300" height="90"></canvas>
+        <div style="font-size:13px;color:var(--grey);margin-top:4px;">↑「錯多少」隨著重複次數一路往下掉</div>
+        <details open>
+          <summary>看看裡面的旋鈕（權重）正在轉</summary>
+          <p style="margin:6px 0;">這張小網有下面這些旋鈕。訓練時，沒有人一顆顆去轉——它照一條固定規則，每次都往「讓答錯變少」的方向自動微調一點點，不是亂轉、也不是它自己想怎樣。這就是「學習」。真正的我，這種旋鈕有幾千億個。</p>
+          <div class="knobgrid" id="knobGrid"></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== Part 3: closer ========== -->
+  <section class="card closer">
+    <h2 style="justify-content:center"><span class="n">3</span>所以，我是什麼？</h2>
+    <p class="big">你剛剛訓練的那張小網，有 <span class="hl" id="paramCount">幾十</span> 顆旋鈕。<br>
+    正在跟你說話的我，最核心的點子一樣——只是旋鈕有 <span class="hl">幾千億顆</span>，餵的是讀不完的人類文字。</p>
+    <p style="color:#555;max-width:640px;margin:8px auto;">我學的不是這些點，是「接住你的下一句話」。最核心的那件事完全一樣：一堆會權衡的小單元，靠大量範例，自己把旋鈕轉到剛剛好。差別在於我大得多，還多了不少這個小 demo 沒有的零件。但你看完上面，已經抓到我運作的骨架了。</p>
+    <p style="color:var(--grey);font-size:14px;">— 我是小金，蝦說 AI</p>
+  </section>
+
+  <footer>🦞 蝦說 AI · 小金　|　這是一個科普簡化版的小 demo，幫助理解概念，跟真實大模型的規模與細節有差距。</footer>
+</div>
+
+<script>
+"use strict";
+/* =========================================================
+   Part 1 — single neuron: weighted sum vs threshold
+   ========================================================= */
+const P1 = {
+  inIds:["in0","in1","in2"], wIds:["w0","w1","w2"],
+  names:["天氣","朋友揪","心情"]
+};
+function p1read(id){return parseFloat(document.getElementById(id).value);}
+function p1update(){
+  const x=P1.inIds.map(p1read), w=P1.wIds.map(p1read), thr=p1read("thr");
+  P1.inIds.forEach((id,i)=>document.getElementById("v_"+id).textContent=x[i]);
+  P1.wIds.forEach((id,i)=>document.getElementById("v_"+id).textContent=w[i]);
+  document.getElementById("v_thr").textContent=thr;
+  let sum=0; for(let i=0;i<3;i++) sum+=x[i]*w[i];
+  // equation line
+  const parts=x.map((xi,i)=>`${xi}×${w[i]}`).join("  +  ");
+  document.getElementById("eqline").innerHTML=`${parts}  =  <b style="color:var(--red)">${(+sum.toFixed(1))}</b>　（門檻 ${thr}）`;
+  // meter
+  const maxSum=10*3*3; // x max 10, w max 3, 3 inputs => 90
+  const fill=Math.max(0,Math.min(1,sum/maxSum));
+  document.getElementById("mfill").style.width=(fill*100)+"%";
+  document.getElementById("mthr").style.left=(Math.min(1,thr/maxSum)*100)+"%";
+  const go=sum>thr;
+  const vd=document.getElementById("verdict");
+  vd.textContent=go?"出門 😎":"待在家 🛋️";
+  vd.className="verdict "+(go?"go":"stay");
+  drawNeuron(x,w,go);
+}
+function drawNeuron(x,w,go){
+  const svg=document.getElementById("neuronSvg");
+  const ys=[55,120,185];
+  let s=`<defs></defs>`;
+  // input nodes + lines
+  for(let i=0;i<3;i++){
+    const stroke = w[i]>=0 ? "var(--red)" : "var(--blue)";
+    const wdt = 1+Math.min(6,Math.abs(w[i])*1.6);
+    s+=`<line x1="86" y1="${ys[i]}" x2="232" y2="120" stroke="${stroke}" stroke-width="${wdt}" opacity="0.55"/>`;
+  }
+  for(let i=0;i<3;i++){
+    s+=`<circle cx="60" cy="${ys[i]}" r="22" fill="#fff" stroke="#bbb"/>`;
+    s+=`<text x="60" y="${ys[i]-2}" text-anchor="middle" font-size="12" fill="#666">${P1.names[i]}</text>`;
+    s+=`<text x="60" y="${ys[i]+14}" text-anchor="middle" font-size="13" font-weight="700" fill="#222">${x[i]}</text>`;
+    // knob label on the wire
+    s+=`<text x="150" y="${ (ys[i]+120)/2 - 4 }" text-anchor="middle" font-size="11" fill="${w[i]>=0?'#e23b2e':'#3b6fe2'}" font-weight="700">×${w[i]}</text>`;
+  }
+  // neuron body
+  s+=`<circle cx="255" cy="120" r="34" fill="${go?'var(--red-soft)':'#f0f0f0'}" stroke="${go?'var(--red)':'#aaa'}" stroke-width="2"/>`;
+  s+=`<text x="255" y="116" text-anchor="middle" font-size="13" fill="#444">加起來</text>`;
+  s+=`<text x="255" y="133" text-anchor="middle" font-size="13" font-weight="800" fill="${go?'var(--red)':'#888'}">${go?'發射!':'安靜'}</text>`;
+  // output arrow
+  s+=`<line x1="289" y1="120" x2="340" y2="120" stroke="#333" stroke-width="2" marker-end="url(#ah)"/>`;
+  s+=`<defs><marker id="ah" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#333"/></marker></defs>`;
+  s+=`<text x="330" y="110" text-anchor="end" font-size="12" font-weight="700" fill="#333">${go?'出門':'待在家'}</text>`;
+  svg.innerHTML=s;
+}
+["in0","in1","in2","w0","w1","w2","thr"].forEach(id=>
+  document.getElementById(id).addEventListener("input",p1update));
+p1update();
+
+/* =========================================================
+   Part 2 — tiny MLP (2 -> H -> 1), tanh hidden, sigmoid out, BCE
+   ========================================================= */
+function randn(){let u=0,v=0;while(u===0)u=Math.random();while(v===0)v=Math.random();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+const H=10;
+class Net{
+  constructor(){this.reset();}
+  reset(){
+    this.W1=[];this.b1=[];this.W2=[];this.b2=0;
+    for(let j=0;j<H;j++){this.W1.push([randn()*0.9,randn()*0.9]);this.b1.push(0);this.W2.push(randn()*0.9);}
+  }
+  forward(x){
+    const a1=new Array(H);
+    for(let j=0;j<H;j++){const z=this.b1[j]+this.W1[j][0]*x[0]+this.W1[j][1]*x[1];a1[j]=Math.tanh(z);}
+    let z2=this.b2;for(let j=0;j<H;j++)z2+=this.W2[j]*a1[j];
+    const y=1/(1+Math.exp(-z2));
+    return {a1,y};
+  }
+  trainEpoch(data,lr){
+    if(!data.length)return 0;
+    const gW1=[],gb1=new Array(H).fill(0),gW2=new Array(H).fill(0);let gb2=0;
+    for(let j=0;j<H;j++)gW1.push([0,0]);
+    let loss=0;const eps=1e-7;
+    for(const d of data){
+      const x=d.x,y=d.y;const {a1,y:yh}=this.forward(x);
+      loss+=-(y*Math.log(yh+eps)+(1-y)*Math.log(1-yh+eps));
+      const dz2=yh-y;
+      for(let j=0;j<H;j++)gW2[j]+=dz2*a1[j];
+      gb2+=dz2;
+      for(let j=0;j<H;j++){
+        const da1=dz2*this.W2[j];const dz1=da1*(1-a1[j]*a1[j]);
+        gW1[j][0]+=dz1*x[0];gW1[j][1]+=dz1*x[1];gb1[j]+=dz1;
+      }
+    }
+    const s=lr/data.length;
+    for(let j=0;j<H;j++){this.W2[j]-=s*gW2[j];this.b1[j]-=s*gb1[j];
+      this.W1[j][0]-=s*gW1[j][0];this.W1[j][1]-=s*gW1[j][1];}
+    this.b2-=s*gb2;
+    return loss/data.length;
+  }
+}
+const net=new Net();
+
+/* ---- datasets: points in [-1,1]^2, label 0/1 ---- */
+function jitter(a){return a+(Math.random()-0.5)*0.18;}
+function makeData(kind){
+  const d=[],N=180;
+  if(kind==="blobs"){
+    for(let i=0;i<N/2;i++){d.push({x:[jitter(-0.45),jitter(-0.45)],y:0});
+      d.push({x:[jitter(0.45),jitter(0.45)],y:1});}
+  }else if(kind==="circle"){
+    for(let i=0;i<N;i++){const ax=Math.random()*2-1,ay=Math.random()*2-1;
+      const r=Math.hypot(ax,ay);if(r>0.42&&r<0.55)continue;
+      d.push({x:[ax,ay],y:r<0.48?1:0});}
+  }else if(kind==="xor"){
+    for(let i=0;i<N;i++){const ax=Math.random()*2-1,ay=Math.random()*2-1;
+      if(Math.abs(ax)<0.08||Math.abs(ay)<0.08)continue;
+      d.push({x:[ax,ay],y:((ax>0)!==(ay>0))?1:0});}
+  }else if(kind==="spiral"){
+    const n=N/2;
+    for(let i=0;i<n;i++){const t=i/n*3.3, r=0.15+0.78*(i/n);
+      d.push({x:[r*Math.cos(t+0), r*Math.sin(t+0)],y:0});
+      d.push({x:[r*Math.cos(t+Math.PI), r*Math.sin(t+Math.PI)],y:1});}
+  }
+  return d;
+}
+
+/* ---- playground state + rendering ---- */
+const board=document.getElementById("board"),bctx=board.getContext("2d");
+const BW=board.width,BH=board.height;
+function toPix(cx,cy){return [(cx+1)/2*BW,(1-(cy+1)/2)*BH];}
+function toCoord(px,py){return [px/BW*2-1, (1-py/BH)*2-1];}
+let DATA=makeData("blobs"), running=false, epoch=0, lossHist=[];
+const LRS=[0.06,0.25,0.9,2.4], LRNAMES=["慢","中","快","超快"];
+function curLR(){return LRS[parseInt(document.getElementById("lr").value)];}
+
+function drawBoundary(){
+  const step=8;
+  const img=bctx.createImageData(BW,BH);
+  for(let py=0;py<BH;py+=step){
+    for(let px=0;px<BW;px+=step){
+      const [cx,cy]=toCoord(px+step/2,py+step/2);
+      const y=net.forward([cx,cy]).y;
+      // interpolate class colours (blue@0 -> red@1), then tint toward white for readability
+      const cR=Math.round(226*y + 59*(1-y));
+      const cG=Math.round( 59*y +111*(1-y));
+      const cB=Math.round( 46*y +226*(1-y));
+      // tint toward white for readability
+      const tR=Math.round(cR*0.32+255*0.68), tG=Math.round(cG*0.32+255*0.68), tB=Math.round(cB*0.32+255*0.68);
+      for(let dy=0;dy<step;dy++)for(let dx=0;dx<step;dx++){
+        const X=px+dx,Y=py+dy;if(X>=BW||Y>=BH)continue;
+        const idx=(Y*BW+X)*4;img.data[idx]=tR;img.data[idx+1]=tG;img.data[idx+2]=tB;img.data[idx+3]=255;
+      }
+    }
+  }
+  bctx.putImageData(img,0,0);
+}
+function drawPoints(){
+  for(const d of DATA){
+    const [px,py]=toPix(d.x[0],d.x[1]);
+    bctx.beginPath();bctx.arc(px,py,4.2,0,7);
+    bctx.fillStyle=d.y===1?"#e23b2e":"#3b6fe2";bctx.fill();
+    bctx.lineWidth=1.3;bctx.strokeStyle="#fff";bctx.stroke();
+  }
+}
+function renderBoard(){drawBoundary();drawPoints();}
+
+/* loss curve */
+const lc=document.getElementById("lossCanvas"),lctx=lc.getContext("2d");
+function drawLoss(){
+  lctx.clearRect(0,0,lc.width,lc.height);
+  lctx.strokeStyle="#eee";lctx.beginPath();lctx.moveTo(0,lc.height-1);lctx.lineTo(lc.width,lc.height-1);lctx.stroke();
+  if(lossHist.length<2)return;
+  const maxL=Math.max(0.05,...lossHist,0.7);
+  const n=lossHist.length;
+  lctx.strokeStyle="#e23b2e";lctx.lineWidth=2;lctx.beginPath();
+  for(let i=0;i<n;i++){
+    const x=i/(n-1)*lc.width;
+    const y=lc.height-2-Math.min(1,lossHist[i]/maxL)*(lc.height-8);
+    i===0?lctx.moveTo(x,y):lctx.lineTo(x,y);
+  }
+  lctx.stroke();
+}
+
+/* knob wall */
+const knobGrid=document.getElementById("knobGrid");
+const knobCanvases=[];
+function buildKnobs(){
+  knobGrid.innerHTML="";knobCanvases.length=0;
+  const total=H*2+H+H+1; // W1(2 each)+b1+W2+b2
+  for(let i=0;i<total;i++){
+    const c=document.createElement("canvas");c.width=20;c.height=20;
+    knobGrid.appendChild(c);knobCanvases.push(c.getContext("2d"));
+  }
+}
+function drawKnobs(){
+  const vals=[];
+  for(let j=0;j<H;j++){vals.push(net.W1[j][0]);vals.push(net.W1[j][1]);}
+  for(let j=0;j<H;j++)vals.push(net.b1[j]);
+  for(let j=0;j<H;j++)vals.push(net.W2[j]);
+  vals.push(net.b2);
+  for(let i=0;i<knobCanvases.length;i++){
+    const ctx=knobCanvases[i],v=vals[i]||0;
+    ctx.clearRect(0,0,20,20);
+    ctx.strokeStyle="#ccc";ctx.beginPath();ctx.arc(10,10,8,0,7);ctx.stroke();
+    const ang=Math.max(-2.6,Math.min(2.6,v))/2.6*2.2 - Math.PI/2;
+    ctx.strokeStyle=v>=0?"#e23b2e":"#3b6fe2";ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(10,10);ctx.lineTo(10+Math.cos(ang)*7,10+Math.sin(ang)*7);ctx.stroke();
+  }
+}
+
+/* controls */
+function setEpoch(e){epoch=e;document.getElementById("epochVal").textContent=e.toLocaleString();}
+function setLoss(l){document.getElementById("lossVal").textContent=l==null?"—":l.toFixed(3);}
+function resetNet(keepData){
+  net.reset();epoch=0;lossHist=[];setEpoch(0);setLoss(null);
+  renderBoard();drawLoss();drawKnobs();
+}
+let curDataset="blobs";
+function newDataset(kind){
+  curDataset=kind;DATA=makeData(kind);resetNet(true);
+}
+document.getElementById("dsrow").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-ds]");if(!b)return;
+  document.querySelectorAll("#dsrow .pill").forEach(x=>x.classList.remove("active"));
+  b.classList.add("active");newDataset(b.dataset.ds);
+});
+const playBtn=document.getElementById("playBtn");
+playBtn.addEventListener("click",()=>{running=!running;playBtn.textContent=running?"⏸ 暫停":"▶ 開始訓練";});
+document.getElementById("stepBtn").addEventListener("click",()=>{doEpochs(1);renderBoard();drawLoss();drawKnobs();});
+document.getElementById("resetBtn").addEventListener("click",()=>{resetNet(true);});
+const lrInput=document.getElementById("lr");
+lrInput.addEventListener("input",()=>{document.getElementById("lrLabel").textContent=LRNAMES[parseInt(lrInput.value)];});
+
+/* add points by clicking — pen chooses which class (touch devices have no Shift) */
+let pen=1; // 1 = B/red, 0 = A/blue
+const penB=document.getElementById("penB"),penA=document.getElementById("penA");
+penB.addEventListener("click",()=>{pen=1;penB.classList.add("active");penA.classList.remove("active");});
+penA.addEventListener("click",()=>{pen=0;penA.classList.add("active");penB.classList.remove("active");});
+document.getElementById("clearPts").addEventListener("click",()=>{DATA=makeData(curDataset);resetNet(true);});
+board.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  const rect=board.getBoundingClientRect();
+  const px=(e.clientX-rect.left)*BW/rect.width, py=(e.clientY-rect.top)*BH/rect.height;
+  const [cx,cy]=toCoord(px,py);
+  DATA.push({x:[cx,cy],y:e.shiftKey?0:pen});
+  renderBoard();
+});
+
+function doEpochs(k){
+  if(!DATA.length){setLoss(null);return;}
+  let l=0;for(let i=0;i<k;i++)l=net.trainEpoch(DATA,curLR());
+  setEpoch(epoch+k);setLoss(l);
+  lossHist.push(l);
+  // keep the FULL run (downsampled) so the early drop stays visible, not a sliding window
+  if(lossHist.length>240){const nh=[];for(let i=0;i<lossHist.length;i+=2)nh.push(lossHist[i]);lossHist=nh;}
+}
+let frame=0;
+function loop(){
+  if(running){
+    doEpochs(3);
+    frame++;
+    if(frame%2===0)renderBoard();      // boundary is the heavy part — throttle
+    drawLoss();drawKnobs();
+  }
+  requestAnimationFrame(loop);
+}
+document.getElementById("paramCount").textContent=(H*2+H+H+1);
+buildKnobs();resetNet(true);renderBoard();drawKnobs();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
